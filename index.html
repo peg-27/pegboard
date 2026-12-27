@@ -19,12 +19,15 @@
      PWA（v200で追加）
      app-version はデプロイのたびに上げること。末尾の更新チェックがこの値を見ている。
      ══════════════════════════════ -->
-<meta name="app-version" content="v242">
+<meta name="app-version" content="v245">
 <meta name="theme-color" content="#22272B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/pegboard/manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="/pegboard/icon-192.png">
+<!-- v245：iPad／iPhoneのホーム画面用アイコン。角はiPad側が丸く切り抜くので、
+     この画像だけは余白も角丸も付けず、背景色を四隅まで塗ってある。 -->
+<link rel="apple-touch-icon" sizes="180x180" href="/pegboard/apple-touch-icon.png">
 <script>
   // 共有から起動したかを、URLが書き換わる前にここで控えておく。
   window.SHARED_BOOT = location.search.includes('shared=true');
@@ -72,7 +75,6 @@
      #GESTURE ...... ジェスチャー
      #VIEW ......... ビュー初期化
      #PROJECT ...... プロジェクト生成／起動
-     #RESIZE ....... ボードのサイズ変更
      #SAVE ......... 保存・書き出し
      #AUTOSAVE ..... 自動保存
      #LIBRARY ...... ライブラリ一覧
@@ -142,6 +144,9 @@
     background:
       radial-gradient(120% 80% at 50% -10%, rgba(135,185,199,.10), transparent 60%),
       linear-gradient(160deg,#22262b,#16181c);
+    /* v245：見た目は上のグラデーションのまま。iPadが上端のぼかしの要否を
+       決めるときに background-color を見るため、単色も指定しておく。 */
+    background-color:#22262b;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:14px; padding:24px;
   }
@@ -263,7 +268,11 @@
   /* ヘッダー */
   #topbar{ background:var(--bar); border-bottom:1px solid var(--line); flex:0 0 auto;
     /* サブメニューを絶対配置で浮かせる基準。z-indexでキャンバスより前面に置く。 */
-    position:relative; z-index:30; }
+    /* ★v245：relative から sticky に変更。ヘッダーはスクロールしないので見た目も位置も同じ。
+       iPadのホーム画面から起動すると、上端に固定された不透明なバーが無いと判断されたとき、
+       画面の上端にぼかしが重ねられて1段目のアイコンがにじむ。それを避けるため。
+       ★background は不透明な単色のままにし、backdrop-filter も付けないこと。 */
+    position:sticky; top:0; z-index:30; }
   /* ★v109で入れた #topbar.over-sheet{ z-index:125 } は撤去した。効かなかったため。
      理由：#app は position:fixed なので、それ自体が独立した「重ね合わせ文脈」を作る。
      #txtColorOverlay は #app の外側に置かれているので、#app の中でヘッダーの z-index を
@@ -332,9 +341,8 @@
   /* v99：削除は2段目の .flex-act.danger と同じく赤い文字にする */
   #toolRowText .hbtn.danger, #toolRowPaint .hbtn.danger{ color:var(--danger); }
   /* 「追加」ボタンが開いた時のサブメニュー段（PEGピクト準拠：アイコン＋ラベルを横に等分）
-     v123：キャンバスボタンのミニパネル（#canvasSubmenu）も同じ見た目・同じ位置で開く。
-           2つは排他（片方を開くともう片方が閉じる）。 */
-  #addSubmenu, #canvasSubmenu{
+     ★v244：同じ見た目だったキャンバスのミニパネルは廃止した。 */
+  #addSubmenu{
     display:flex; align-items:stretch; gap:8px;
     padding:8px; background:var(--bar2); border-top:1px solid var(--line);
     /* ヘッダー2段目（#crumbBar）の上に被せて表示する。
@@ -349,8 +357,7 @@
      今回は次の3つで幅を作り、4つ並べても折り返さないようにしている。
        ・ラベルの2行目を .sub（10px）にして本体（11px）より一回り小さくする
        ・2行目の文言から「から」を落とす（アルバム／クリップボード）
-       ・パネルの余白と、ボタン同士の間隔を 8px → 6px に詰める
-     ※#canvasSubmenu は項目が2つなので、余白はそのまま（見た目は変わらない）。 */
+       ・パネルの余白と、ボタン同士の間隔を 8px → 6px に詰める */
   #addSubmenu{ gap:6px; padding:6px; }
   .addmenu-btn{
     flex:1 1 0; min-width:0;
@@ -789,8 +796,9 @@
       <button class="hbtn" id="redoBtn" title="やり直し"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8 L21 12 L17 16"/><path d="M21 12 H10 a6 6 0 0 0 -6 6"/></svg></button>
       <!-- 追加（非選択のみ）：押すと下に「ペイント／テキスト／画像貼付」のサブメニューが開く（PEGピクト準拠） -->
       <button class="hbtn" id="addBtn" title="追加"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 9 V15"/><path d="M9 12 H15"/></svg></button>
-      <!-- キャンバス（非選択のみ）：v122でここに入り、v123でミニパネルの入口になった。
-           押すと直下に「リサイズ／キャンバスツール」の2択パネルが開く（#canvasSubmenu）。
+      <!-- キャンバス（非選択のみ）：押すとそのままキャンバスツールに入る。
+           ★v244：v123からあった「リサイズ／キャンバスツール」の2択パネルは廃止した。
+             リサイズの機能はキャンバスツールの数値入力（#canvasNumOverlay）へ統合済み。
            アイコンは「枠＋斜めの両向き矢印」。トリミング（角の記号）とは形の系統を分けてある。 -->
       <button class="hbtn" id="canvasSizeHdrBtn" title="キャンバスツール"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M8.5 15.5 L15.5 8.5"/><path d="M15.5 12.5 V8.5 H11.5"/><path d="M8.5 11.5 V15.5 H12.5"/></svg></button>
       <!-- ★v179：複数選択（グループ選択を含む）のときの空き枠その1。
@@ -829,17 +837,6 @@
            ★v227：並びをクリップボード→アルバムに入れ替えた（PEGの指示）。 -->
       <button class="addmenu-btn" id="addImageClipBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4 H18 a2 2 0 0 1 2 2 V20 a2 2 0 0 1 -2 2 H6 a2 2 0 0 1 -2 -2 V6 a2 2 0 0 1 2 -2 H8"/></svg><span>画像貼付<br><span class="sub">クリップボード</span></span></button>
       <button class="addmenu-btn" id="addImageAlbumBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.6"/><path d="M4 18 L9 12 L13 16 L16 13 L20 17"/></svg><span>画像貼付<br><span class="sub">アルバム</span></span></button>
-    </div>
-    <!-- キャンバスのミニパネル（v123）：「追加」サブメニューとまったく同じ仕組み・同じ位置。
-         2つは排他で、片方を開くともう片方が閉じる。
-         ・キャンバスツール … v122のハンドル式モード（中心も左上も自由に動かせる）
-         ・リサイズ … 以前は三点メニューの中にあった「サイズを変更」。左上起点／キャンバスのみ・オブジェクトも選べる
-         アイコンは起点の違いを形で表している。リサイズ＝左上が固定で右下だけ伸びる。
-         キャンバスツール＝両向き矢印（1段目の入口ボタンと同じ形）。
-         ★v227：並びをキャンバスツール→リサイズに入れ替えた（PEGの指示）。 -->
-    <div id="canvasSubmenu" hidden>
-      <button class="addmenu-btn" id="canvasToolBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M8.5 15.5 L15.5 8.5"/><path d="M15.5 12.5 V8.5 H11.5"/><path d="M8.5 11.5 V15.5 H12.5"/></svg><span>キャンバスツール</span></button>
-      <button class="addmenu-btn" id="canvasNumResizeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M3 3 H8"/><path d="M3 3 V8"/><path d="M11 21 L21 11"/><path d="M21 16 V21 H16"/></svg><span>リサイズ</span></button>
     </div>
     <!-- ══ 上段（回転／トリミングモード中）══
          通常ヘッダーと同じ7枠構成にしてある。UNDO と REDO が1・2番目の同じ幅・同じ位置に
@@ -1392,6 +1389,9 @@
   .ptool-name{ font-size:13px; line-height:1; }
   .ptool-sub{ font-size:10px; color:var(--text-dim); line-height:1.15; text-align:center; }
   .ptool-btn.on .ptool-sub{ color:var(--btn-on); }
+  /* ★v245：共通の button.on が文字を濃い紺（#13343d）にするため、暗い背景に埋もれて
+     選択中のボタン名が読めなかった。背景を塗らないこのボタンでは明るい文字に戻す。 */
+  .ptool-btn.on .ptool-name{ color:var(--text); }
 
   /* 浮動モーダル（ツールバーの上・背景は素通し） */
   .bpanel{
@@ -2015,6 +2015,27 @@
     background:var(--btn-on); border:2px solid var(--bar);
   }
 
+  /* ★v243：「背景を透明にする」のチェックボックス。
+     v242までは .row の中の素のボタンで、切れている間は背景も枠も無く、
+     ただの文字にしか見えなかった（PEG報告：あることに気づかなかった）。
+     左に四角を置いて「入り／切りできるもの」だと形で分かるようにしてある。
+     入っているかどうかは aria-checked が持ち、見た目もそれだけを見る。 */
+  #expAlpha{
+    flex:1; display:flex; align-items:center; justify-content:flex-start; gap:12px;
+    min-height:50px; padding:0 14px; font-size:15px; text-align:left;
+    background:var(--bar); border:1px solid #555; border-radius:8px;
+  }
+  #expAlpha .chk-box{
+    flex:0 0 auto; width:24px; height:24px; box-sizing:border-box;
+    display:flex; align-items:center; justify-content:center;
+    border:2px solid #a8a8a8; border-radius:5px; color:transparent;
+  }
+  #expAlpha .chk-box svg{ width:18px; height:18px; }
+  #expAlpha[aria-checked="true"]{ border-color:var(--btn-on); }
+  #expAlpha[aria-checked="true"] .chk-box{
+    background:var(--btn-on); border-color:var(--btn-on); color:#13343d;
+  }
+
   /* 画面中央に出すダイアログ（v76）。
      下寄せのシートだとスマホのキーボードの裏に隠れてしまうため、
      文字入力を伴うモーダルはこちらを使う。 */
@@ -2031,7 +2052,7 @@
   /* ---- 画面上部に出すシート（v155）----
      数値入力があるモーダルを下寄せにすると、キーボードが出たときに
      押し上げられて見えなくなる。上寄せなら押し上げの影響を受けない。
-     ★シート自体は bindResizeUI() の中で visualViewport の offsetTop 分だけ
+     ★シート自体は bindCanvasNumUI() の中で visualViewport の offsetTop 分だけ
        translateY している（ヘッダーの pinTopbarToViewport と同じ手口）。 */
   .overlay.top{ align-items:flex-start; }
   .overlay.top .sheet{
@@ -2040,7 +2061,7 @@
     padding-bottom:16px;
   }
 
-  /* ---- リサイズの数値入力行（v155・[[peg-picto]]のリサイズ画面に合わせた）----
+  /* ---- 数値入力の行（v155・[[peg-picto]]のリサイズ画面に合わせた）----
      ［幅］［ロック］［高さ］を横一列に並べる。
      align-items:flex-end で、ラベルの高さに関係なく入力欄と錠前の下端が揃う。 */
   .rs-row{ display:flex; gap:10px; align-items:flex-end; }
@@ -2057,9 +2078,46 @@
   .rs-lock svg{ width:22px; height:22px; }
   /* 掛かっているときはアクセント色。消灯＝自由に入力できる状態 */
   .rs-lock.on{ background:var(--btn-on); border-color:var(--btn-on); color:#13343d; }
-  /* 「オブジェクトも一緒に」では比率を変えられないので、押しても効かないことを見せる */
+  /* 「オブジェクトも一緒に」では比率を変えられないので、押せないことを見せる */
   .rs-lock:disabled{ opacity:.5; }
-  .rs-orig{ font-size:12px; color:var(--text-dim); margin-top:-2px; }
+
+  /* ---- ★v243：基点の選択（キャンバスツールの数値入力）----
+     Illustratorの「基準点」と同じ3×3。左に9点、右に説明。
+     ・押せる範囲は1マス44px。見えている点はそれより小さい
+     ・::before の四角は「キャンバスの枠」の見立て。9点がその角・辺・中央に乗る */
+  .an-row{ display:flex; align-items:center; gap:16px; }
+  .an-grid{
+    position:relative; flex:0 0 auto; width:132px; height:132px;
+    display:grid; grid-template-columns:repeat(3,44px); grid-template-rows:repeat(3,44px);
+    background:var(--bar); border:1px solid var(--line); border-radius:8px; box-sizing:content-box;
+  }
+  .an-grid::before{
+    content:''; position:absolute; left:22px; top:22px; right:22px; bottom:22px;
+    border:1.5px solid #666; pointer-events:none;
+  }
+  .an-grid button{
+    position:relative; width:44px; height:44px; min-width:0; min-height:0; padding:0;
+    background:transparent; border:none; display:flex; align-items:center; justify-content:center;
+  }
+  .an-grid button::after{
+    content:''; width:12px; height:12px; box-sizing:border-box; border-radius:3px;
+    background:var(--bar); border:2px solid #a8a8a8;
+  }
+  .an-grid button[aria-checked="true"]::after{
+    width:20px; height:20px; background:var(--btn-on); border-color:var(--btn-on);
+  }
+  /* ★v244：「オブジェクトも一緒に」のあいだ。全体を拡大縮小するので基点は関係ない */
+  .an-grid.off{ opacity:.35; pointer-events:none; }
+  .an-text{
+    flex:1; min-width:0; min-height:132px; font-size:13px; line-height:1.5; color:var(--text-dim);
+    display:flex; flex-direction:column;
+  }
+  .an-text button{
+    margin-top:auto; min-height:42px; font-size:13px; padding:0 8px;
+    background:transparent; border:1px solid #555; border-radius:8px;
+  }
+  #canvasNumOverlay .sheet .row button{ padding:0 6px; }
+  .an-text b{ display:block; font-size:15px; font-weight:600; color:var(--text); }
 
   /* ---- ライブラリ管理（v74）----
      一覧の1行は button。全体を押すとそのプロジェクトを開く。
@@ -2127,7 +2185,7 @@
       <button class="mitem" id="mImportFile"><span class="mt">ファイルから読み込む</span><span class="ms">.json</span></button>
     </div>
 
-    <!-- v123：「ボード ＞ サイズを変更」はヘッダー1段目のキャンバスミニパネル（リサイズ）へ移した。
+    <!-- v123：「ボード ＞ サイズを変更」はヘッダー1段目のキャンバスボタンへ移した。
          項目が1つだけのグループだったので、グループごと無くなっている。 -->
 
     <button class="full" id="mMenuClose" style="background:transparent;border-color:transparent;margin-top:2px">閉じる</button>
@@ -2137,7 +2195,8 @@
      三点メニューの「画像を保存する」から開く。
      ・形式は PNG／JPEG の2択。JPEGを選んだときだけ画質スライダーが出る
      ・画質は 10〜100（内部では 0.1〜1.0 に直して canvas へ渡す）
-     ・選んだ内容はこのセッションの間だけ覚えている（exportFmt / exportQuality / exportAlpha）
+     ・選んだ内容はこのセッションの間だけ覚えている（exportFmt / exportQuality）
+       ★v243：exportAlpha（背景を透明にするか）だけは端末に保存し、次に開いたときも引き継ぐ
      ★v239：「背景を透明にする」を追加した。
        v238まではPNGでも必ず背景色で下地を塗っていたので、消しゴムで背景を抜いた画像を
        書き出すと白く埋まって出てきた（PEG報告）。透過はPNGだけの機能なので、
@@ -2150,9 +2209,10 @@
       <button id="expFmtJpg">JPEG</button>
     </div>
     <p id="expFmtNote"></p>
-    <!-- ★v239：PNGのときだけ出る。押すたびに入り／切りが変わる（.on が付いているとき＝透明） -->
+    <!-- ★v239：PNGのときだけ出る。押すたびに入り／切りが変わる。
+         ★v243：左に四角を置いたチェックボックスの形にした（aria-checked="true" のとき＝透明） -->
     <div class="row" id="expAlphaRow" hidden>
-      <button id="expAlpha">背景を透明にする</button>
+      <button id="expAlpha" role="checkbox" aria-checked="false"><span class="chk-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 L10 17.5 L19 7"/></svg></span><span>背景を透明にする</span></button>
     </div>
     <div id="expQualityRow" hidden>
       <div class="eq-head"><span>画質</span><b id="expQualityVal">90</b></div>
@@ -2175,53 +2235,41 @@
     </div>
   </div>
 </div>
-<!-- ボードのサイズ変更モーダル
-     ★v155：画面下部から上部へ移動（class に top を追加）。
-       数値を打つとキーボードが出て、下寄せだとシートが押し上げられて隠れるため。
-     ★v155：幅と高さの間に縦横比のロックボタンを置いた（[[peg-picto]]と同じ並び）。 -->
-<div id="resizeOverlay" class="overlay top" hidden>
-  <div class="sheet">
-    <h2>キャンバスのリサイズ</h2>
-    <div class="rs-row">
-      <label class="rs-field">幅（px）
-        <input id="resizeW" type="number" min="1" inputmode="numeric">
-      </label>
-      <button class="rs-lock" id="resizeLock" title="縦横比を保つ" aria-label="縦横比を保つ"></button>
-      <label class="rs-field">高さ（px）
-        <input id="resizeH" type="number" min="1" inputmode="numeric">
-      </label>
-    </div>
-    <div class="rs-orig" id="resizeOrig"></div>
-    <div class="row">
-      <button class="on" id="resizeModeCanvas">キャンバスのみ</button>
-      <button id="resizeModeBoth">オブジェクトも一緒に</button>
-    </div>
-    <div class="row">
-      <button id="resizeCancel" style="background:transparent">キャンセル</button>
-      <button id="resizeApply" class="on">変更する</button>
-    </div>
-  </div>
-</div>
 <!-- キャンバスツール：枠の数値入力モーダル（v124）
      1段目中央の「幅 × 高さ」をタップして開く。
      ★ここは state.canvasRect（枠）を書き替えるだけ。キャンバスは変わらない。
        実際に反映されるのは、モードの✓（確定）を押したとき。
-     ★リサイズ（ミニパネル）が左上起点なのに対し、こちらは中心起点。 -->
-<div id="canvasNumOverlay" class="overlay" hidden>
+     ★v243：基点（どこを動かさずに大きさを変えるか）を9点から選べるようにした。
+       v242までは中心で固定だった。縦横比のロックも足した。
+       基点とロックは、キャンバスツールを抜けるまで覚えている。
+     ★v243：キーボードに隠れないよう画面上部に出す（class に top）。
+     ★v244：廃止した「リサイズ」から「キャンバスのみ／オブジェクトも一緒に」を移した。
+       ・キャンバスのみ         … 今までどおり枠だけを変える。確定は✓
+       ・オブジェクトも一緒に   … いまの枠の中身ごと拡大縮小する。押した時点で確定し、ツールも抜ける
+       1段増えたぶん、「元のサイズに戻す」は基点の右側へ移して高さを増やさないようにした。
+       高くなると、キーボードが出たときに下のボタンが隠れてしまうため。 -->
+<div id="canvasNumOverlay" class="overlay top" hidden>
   <div class="sheet">
     <h2>枠のサイズ</h2>
     <div class="row">
-      <label style="flex:1;font-size:13px;color:var(--text-dim)">幅（px）
-        <input id="canvasNumW" type="number" min="32" inputmode="numeric"
-               style="width:100%;margin-top:4px;min-height:46px;font-size:16px;text-align:center;background:var(--bar);color:var(--text);border:1px solid var(--line);border-radius:8px">
+      <button id="canvasNumModeCanvas">キャンバスのみ</button>
+      <button id="canvasNumModeBoth">オブジェクトも一緒に</button>
+    </div>
+    <div class="rs-row">
+      <label class="rs-field">幅（px）
+        <input id="canvasNumW" type="number" min="32" inputmode="numeric">
       </label>
-      <label style="flex:1;font-size:13px;color:var(--text-dim)">高さ（px）
-        <input id="canvasNumH" type="number" min="32" inputmode="numeric"
-               style="width:100%;margin-top:4px;min-height:46px;font-size:16px;text-align:center;background:var(--bar);color:var(--text);border:1px solid var(--line);border-radius:8px">
+      <button class="rs-lock" id="canvasNumLock" title="縦横比を保つ" aria-label="縦横比を保つ"></button>
+      <label class="rs-field">高さ（px）
+        <input id="canvasNumH" type="number" min="32" inputmode="numeric">
       </label>
     </div>
-    <p>枠の中心を動かさずに大きさを変えます。ここで変わるのは枠だけで、キャンバスは確定（✓）を押すまで変わりません。</p>
-    <button class="full" id="canvasNumReset" style="background:transparent">元のサイズに戻す</button>
+    <div class="an-row">
+      <!-- 9つのボタンは bindCanvasNumUI() が作る -->
+      <div class="an-grid" id="canvasNumAnchor" role="radiogroup" aria-label="基点"></div>
+      <div class="an-text"><b id="canvasNumAnchorName"></b><span id="canvasNumAnchorNote"></span>
+        <button id="canvasNumReset">元のサイズに戻す</button></div>
+    </div>
     <div class="row">
       <button id="canvasNumCancel" style="background:transparent">キャンセル</button>
       <button id="canvasNumApply" class="on">枠に反映</button>
@@ -2555,7 +2603,7 @@
 
 /* ▼ v173：ボードの寸法の上限（ワールドpx）
    これまで 4096 という数字が5か所に直書きされていた（キャンバスツールのドラッグ上限・
-   リサイズの数値入力・スタート画面の白紙サイズ・画像トリミングの出力解像度・
+   スタート画面の白紙サイズ・画像トリミングの出力解像度・
    入力欄の max 属性）。上限を変えるときに1か所でも直し忘れると
    「入力はできるのに確定すると縮む」という分かりにくい壊れ方をするので、ここへ集約した。
 
@@ -4222,10 +4270,8 @@ function updateMultiHeader(){
   if(typeof updateLayerPanelUI==='function') updateLayerPanelUI();
   // 「追加」ボタンが消える状況ではサブメニューも閉じる（モードに入った時・単一選択になった時）
   // v99：テキストモード中も1段目ごと差し替わるので、同じく閉じる。
-  //   v123：キャンバスのミニパネルも同じ扱い（入口ボタンが消える状況では閉じる）。
   if(inMode || single || inText || inPaint){   // v132：ペイントも1段目ごと差し替わる
     if(typeof closeAddMenu==='function')    closeAddMenu();
-    if(typeof closeCanvasMenu==='function') closeCanvasMenu();
   }
   // 二段目フレキシブル枠の中身を更新（ヒント／コピペ削除）
   renderBreadcrumb();
@@ -4868,7 +4914,6 @@ function isAddMenuOpen(){
 }
 function openAddMenu(){
   const sm = document.getElementById('addSubmenu'); if(!sm) return;
-  closeCanvasMenu();                 // v123：2つのミニパネルは排他
   sm.hidden = false;
   const ab = document.getElementById('addBtn'); if(ab) ab.classList.add('on');
 }
@@ -4878,27 +4923,6 @@ function closeAddMenu(){
   const ab = document.getElementById('addBtn'); if(ab) ab.classList.remove('on');
 }
 function toggleAddMenu(){ isAddMenuOpen() ? closeAddMenu() : openAddMenu(); }
-
-/* ── キャンバスのミニパネル（v123）────────────────────────
-   1段目のキャンバスボタンで開閉する。中身は「リサイズ」と「キャンバスツール」の2つ。
-   作りは上の追加サブメニューとまったく同じで、開いている間は入口のボタンを点灯させる。
-   ★2つのパネルは排他。開くときに相手を閉じる。 */
-function isCanvasMenuOpen(){
-  const sm = document.getElementById('canvasSubmenu');
-  return !!(sm && !sm.hidden);
-}
-function openCanvasMenu(){
-  const sm = document.getElementById('canvasSubmenu'); if(!sm) return;
-  closeAddMenu();                    // v123：2つのミニパネルは排他
-  sm.hidden = false;
-  const cb = document.getElementById('canvasSizeHdrBtn'); if(cb) cb.classList.add('on');
-}
-function closeCanvasMenu(){
-  const sm = document.getElementById('canvasSubmenu'); if(!sm || sm.hidden) return;
-  sm.hidden = true;
-  const cb = document.getElementById('canvasSizeHdrBtn'); if(cb) cb.classList.remove('on');
-}
-function toggleCanvasMenu(){ isCanvasMenuOpen() ? closeCanvasMenu() : openCanvasMenu(); }
 
 /* ── ヘッダー1段目からの入口（v67で「加工」サブメニューを廃止して直結した）──
    方針：条件を満たさないボタンをグレーアウトして押せなくはしない。
@@ -7329,11 +7353,11 @@ function rotateCancel(){
    旧称「キャンバスのサイズ変更」。名前はIllustratorの「アートボードツール」に倣った。
    ※コード内の識別子（canvasResizeMode / enterCanvasResizeMode など）は旧名のまま。
      一括で改名すると触る箇所が広がるので、表に出る文言だけを差し替えてある。
-   メイン画面ヘッダー1段目・非選択時の3番目 → ミニパネル →「キャンバスツール」から入る。
+   メイン画面ヘッダー1段目・非選択時の3番目のボタンから入る。
    枠の四辺・四隅のハンドルをドラッグして、アートボードの大きさを決める。
 
-   ★数値リサイズ（キャンバスのミニパネルの「リサイズ」）との決定的な違いは左辺・上辺を動かせること。
-     数値のほうは左上が常に固定なので、右と下しか動かせない。
+   ★v244：別にあった「リサイズ」（数値入力・左上固定）はここへ統合して廃止した。
+     サイズを変える入口はこのツール1つだけ。数値で決めたいときは中央の「幅 × 高さ」を押す。
 
    仕組みは単純で、覚えることは2つだけ。
      ・ドラッグ中はオブジェクトを1ミリも動かさない。動くのは state.canvasRect のほう。
@@ -7343,7 +7367,6 @@ function rotateCancel(){
    その結果、画面上ではオブジェクトが動いていないように見える（＝要望どおり）。
 
    オブジェクトは切らない。枠の外に出たものは隠れるだけで、また広げれば戻る
-   （数値リサイズの「キャンバスのみ」と同じ考え方）。
    UNDOは snapshot() が canvasW/H を含んでいるので、確定1回＝UNDO1ステップで成立する。 */
 const CANVAS_MIN_PX = 32;    // 枠の最小サイズ（ワールドpx）
 const CANVAS_MAX_PX = SIZE_MAX_PX;  // 枠の上限（v173：#CONFIG の SIZE_MAX_PX に集約）
@@ -7403,6 +7426,7 @@ function enterCanvasResizeMode(){
   state.canvasRect = { x:0, y:0, w:p.canvasW, h:p.canvasH };
   state.showOrigRect = true;                      // v124：元枠は既定で表示（2段目の元サイズで消せる）
   canvasResizeDrag = null;
+  resetCanvasNumOptions();                        // ★v243：基点は中央、縦横比ロックは解除から始める
   canvasRectUndo = [ { ...state.canvasRect } ];   // v124：スタックの底＝入った時点の枠
   canvasRectRedo = [];
   updateMultiHeader();   // 上段を「UNDO/REDO/サイズ表示/キャンセル/確定」へ
@@ -7465,10 +7489,150 @@ function resetCanvasRect(){
    ★このモーダルは state.canvasRect を書き替えるだけで、確定はしない。
      数値を入れても枠が変わるだけで、✓を押すまでキャンバスには何も起きない。
      これで「しまった」が構造的に起こらない。
-   ★リサイズ（ミニパネル）との棲み分けは起点。あちらは左上固定、こちらは中心固定。 */
+   ★v243：基点を9点から選べるようにした。 */
+
+/* ── 基点と縦横比ロック（★v243）────────────────────────
+   基点＝大きさを変えるときに動かさない1点。枠の中の割合（0／0.5／1）で持つ。
+     x … 0＝左端 / 0.5＝中央 / 1＝右端
+     y … 0＝上端 / 0.5＝中央 / 1＝下端
+   どちらもキャンバスツールに入るたびに初期値（中央・ロックなし）へ戻し、
+   抜けるまでは覚えておく。
+   ★枠のドラッグには関係しない。あちらは「つかんだ辺の反対側が動かない」のまま。 */
+/* ★v155：錠前のアイコン。閉じている／開いているで弦（上の輪）の形だけ変える。
+   ヘッダーのアイコンと同じ線画の系統に揃えてある。 */
+const LOCK_SVG_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11 V7 a4 4 0 0 1 8 0 V11"/></svg>';
+const LOCK_SVG_OPEN   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11 V7 a4 4 0 0 1 8 0"/></svg>';
+
+let canvasNumAnchor = { x:0.5, y:0.5 };
+let canvasNumLock   = false;
+let canvasNumAspect = 1;      // ロック中に保つ比率（幅÷高さ）
+/* ★v244：'canvas'（キャンバスのみ）｜'both'（オブジェクトも一緒に）。
+   both は押した時点で確定する操作なので、うっかりを防ぐため
+   モーダルを開くたびに canvas へ戻す（基点やロックのようには覚えない）。 */
+let canvasNumMode   = 'canvas';
+/* 縦横比を保つかどうか。both では必ず保つ。
+   scaleNode(root, k) は全オブジェクトを1つの倍率で拡大縮小する作りで、縦と横で
+   別々の倍率を掛けられない（傾いたオブジェクトが平行四辺形になってしまう）。
+   ★canvasNumLock を書き替えずにここで判断しているので、
+     canvas に戻せば自分で選んだロックの状態がそのまま生きている。 */
+function canvasNumLocked(){ return canvasNumMode === 'both' || canvasNumLock; }
+function setCanvasNumMode(mode){
+  if(mode === canvasNumMode) return;
+  canvasNumMode = mode;
+  const r = state.canvasRect;
+  if(mode === 'both' && r){
+    canvasNumAspect = Math.round(r.w) / Math.round(r.h);   // 比率は必ず今の枠のもの
+    syncCanvasNumPair('w');
+  }
+  renderCanvasNumMode();
+}
+function renderCanvasNumMode(){
+  const both = (canvasNumMode === 'both');
+  document.getElementById('canvasNumModeCanvas').classList.toggle('on', !both);
+  document.getElementById('canvasNumModeBoth').classList.toggle('on', both);
+  document.getElementById('canvasNumAnchor').classList.toggle('off', both);
+  document.querySelectorAll('#canvasNumAnchor button').forEach(b=>{ b.disabled = both; });
+  document.getElementById('canvasNumApply').textContent = both ? '変更する' : '枠に反映';
+  renderCanvasNumAnchor();
+  renderCanvasNumLock();
+}
+function resetCanvasNumOptions(){
+  canvasNumAnchor = { x:0.5, y:0.5 };
+  canvasNumLock = false;
+}
+// 9点の点灯と、右側の説明を今の基点に合わせる。
+function renderCanvasNumAnchor(){
+  const ax = canvasNumAnchor.x, ay = canvasNumAnchor.y;
+  document.querySelectorAll('#canvasNumAnchor button').forEach(b=>{
+    const on = (+b.dataset.x === ax && +b.dataset.y === ay);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  if(canvasNumMode === 'both'){            // ★v244：基点は使わないので、代わりに何が起きるかを書く
+    document.getElementById('canvasNumAnchorName').textContent = '全体を拡大・縮小';
+    document.getElementById('canvasNumAnchorNote').textContent = '枠の中身ごと大きさを変え、すぐに確定します。';
+    return;
+  }
+  const name = anchorName(ax, ay);
+  // 動く側＝基点の反対側。中央のときは両側が同じだけ動く。
+  const h = ax === 0 ? '右' : (ax === 1 ? '左' : '左右');
+  const v = ay === 0 ? '下' : (ay === 1 ? '上' : '上下');
+  document.getElementById('canvasNumAnchorName').textContent = '基点：' + name;
+  document.getElementById('canvasNumAnchorNote').textContent =
+    name + 'を固定して、' + v + 'と' + h + 'が動きます。';
+}
+function anchorName(ax, ay){
+  const v = ay === 0 ? '上' : (ay === 1 ? '下' : '');
+  const h = ax === 0 ? '左' : (ax === 1 ? '右' : '');
+  if(v && h) return h + v;                 // 左上・右下など
+  if(v) return v + '中央';
+  if(h) return h + '中央';
+  return '中央';
+}
+function renderCanvasNumLock(){
+  const btn = document.getElementById('canvasNumLock');
+  btn.innerHTML = canvasNumLocked() ? LOCK_SVG_CLOSED : LOCK_SVG_OPEN;
+  btn.classList.toggle('on', canvasNumLocked());
+  btn.disabled = (canvasNumMode === 'both');   // ★v244：外せないので押せなくする
+}
+// ロックを掛けた瞬間に入力欄に入っている値の比率を保つ。
+function toggleCanvasNumLock(){
+  if(canvasNumMode === 'both') return;
+  canvasNumLock = !canvasNumLock;
+  if(canvasNumLock){
+    canvasNumAspect = clampCanvasNum(document.getElementById('canvasNumW').value)
+                    / clampCanvasNum(document.getElementById('canvasNumH').value);
+  }
+  renderCanvasNumLock();
+}
+/* ロック中は、打った側に合わせてもう片方を書き替える。幅・高さのどちらからでも打てる。
+   打っている途中（空・0）は計算できないので、相手の欄には触らない。 */
+function syncCanvasNumPair(from){
+  if(!canvasNumLocked()) return;
+  const wEl = document.getElementById('canvasNumW'), hEl = document.getElementById('canvasNumH');
+  const v = +(from === 'w' ? wEl : hEl).value;
+  if(!isFinite(v) || v <= 0) return;
+  if(from === 'w') hEl.value = Math.max(1, Math.round(v / canvasNumAspect));
+  else             wEl.value = Math.max(1, Math.round(v * canvasNumAspect));
+}
+// 9点のボタンを作り、モーダル内の結線をする（bindEvents から1回だけ呼ぶ）。
+function bindCanvasNumUI(){
+  const grid = document.getElementById('canvasNumAnchor');
+  [0, 0.5, 1].forEach(y=> [0, 0.5, 1].forEach(x=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.x = x; b.dataset.y = y;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', anchorName(x, y));
+    b.addEventListener('click', ()=>{ canvasNumAnchor = { x, y }; renderCanvasNumAnchor(); });
+    grid.appendChild(b);
+  }));
+  document.getElementById('canvasNumModeCanvas').addEventListener('click', ()=> setCanvasNumMode('canvas'));
+  document.getElementById('canvasNumModeBoth').addEventListener('click', ()=> setCanvasNumMode('both'));
+  document.getElementById('canvasNumLock').addEventListener('click', toggleCanvasNumLock);
+  document.getElementById('canvasNumW').addEventListener('input', ()=> syncCanvasNumPair('w'));
+  document.getElementById('canvasNumH').addEventListener('input', ()=> syncCanvasNumPair('h'));
+
+  // キーボードが出たときにシートを追従させる（ヘッダーの pinTopbarToViewport と同じ手口）
+  const vv = window.visualViewport;
+  if(vv){
+    const ov = document.getElementById('canvasNumOverlay');
+    const sheet = ov.querySelector('.sheet');
+    const pin = ()=>{
+      const dy = ov.hidden ? 0 : Math.max(0, Math.round(vv.offsetTop));
+      sheet.style.transform = dy ? ('translateY(' + dy + 'px)') : '';
+    };
+    vv.addEventListener('resize', pin);
+    vv.addEventListener('scroll', pin);
+  }
+}
+
 function openCanvasNumModal(){
   if(!state.canvasResizeMode || !state.canvasRect) return;
   const r = state.canvasRect;
+  if(canvasNumLock) canvasNumAspect = r.w / r.h;   // 前回のあとに枠をドラッグしていれば、今の枠の比率を採る
+  canvasNumMode = 'canvas';                        // ★v244：開くたびに「キャンバスのみ」から
+  renderCanvasNumMode();
+  document.querySelector('#canvasNumOverlay .sheet').style.transform = '';
   document.getElementById('canvasNumW').value = Math.round(r.w);
   document.getElementById('canvasNumH').value = Math.round(r.h);
   document.getElementById('canvasNumOverlay').hidden = false;
@@ -7482,14 +7646,65 @@ function clampCanvasNum(v){
   if(!isFinite(v)) v = CANVAS_MIN_PX;
   return Math.min(Math.max(v, CANVAS_MIN_PX), CANVAS_MAX_PX);
 }
-// 「枠に反映」：中心を動かさずに幅・高さを差し替える。
+/* 入力欄の値を、使える大きさ（下限〜上限）に直して返す（★v244で関数に分けた）。
+   ロック中に片方だけ上限・下限で止まると比率が崩れるので、
+   はみ出したときは2つをそろえて縮める（または広げる）。 */
+function readCanvasNumSize(){
+  const w0 = Math.round(+document.getElementById('canvasNumW').value);
+  const h0 = Math.round(+document.getElementById('canvasNumH').value);
+  let w = clampCanvasNum(w0), h = clampCanvasNum(h0);
+  if(canvasNumLocked() && (w !== w0 || h !== h0)){
+    h = w / canvasNumAspect;
+    if(h > CANVAS_MAX_PX){ h = CANVAS_MAX_PX; w = h * canvasNumAspect; }
+    if(h < CANVAS_MIN_PX){ h = CANVAS_MIN_PX; w = h * canvasNumAspect; }
+    w = clampCanvasNum(w); h = clampCanvasNum(h);
+  }
+  return { w, h };
+}
+/* ── 「オブジェクトも一緒に」（★v244・廃止したリサイズから移植）──────────
+   いまの枠で切り取ってから、その中身ごと指定の大きさへ拡大縮小する。
+   枠をドラッグしていなければ枠＝キャンバス全体なので、
+   v243までのリサイズの「オブジェクトも一緒に」とまったく同じ結果になる。
+   ★枠だけを変える「キャンバスのみ」と違い、ここで確定してツールも抜ける。
+     枠は中身の大きさを持っていないので、✓を押す前の下見ができないため。
+   ★ボード本体のUNDO 1回で、切り取りも拡大縮小もまとめて元に戻る。 */
+function applyCanvasScale(nw, nh){
+  const p = state.project, r = state.canvasRect;
+  if(!p || !r) return;
+  const ox = Math.round(r.x), oy = Math.round(r.y);
+  const ow = Math.max(1, Math.round(r.w)), oh = Math.max(1, Math.round(r.h));
+  // 倍率は長い辺から求める。短い辺だと四捨五入の誤差が大きくなり、端がずれるため。
+  const k = (ow >= oh) ? nw / ow : nh / oh;
+  if(k === 1 && !ox && !oy && nw === Math.round(p.canvasW) && nh === Math.round(p.canvasH)){
+    closeCanvasNumModal(); toast('サイズは変わっていません'); return;
+  }
+  if(ox || oy) moveNode(p.root, -ox, -oy);   // 先に枠の左上を原点へ
+  if(k !== 1) scaleNode(p.root, k);          // そのあと原点を基準に拡大縮小
+  p.canvasW = nw;
+  p.canvasH = nh;
+  markDirty();
+  exitCanvasResizeMode();                    // 数値モーダルもこの中で閉じる
+  pushUndo();
+  fitToScreen();
+  toast('サイズを変更しました（' + nw + '×' + nh + '）');
+}
+// 「枠に反映」：基点（★v243）を動かさずに幅・高さを差し替える。
 function applyCanvasNum(){
   if(!state.canvasResizeMode || !state.canvasRect){ closeCanvasNumModal(); return; }
   const r = state.canvasRect;
-  const nw = clampCanvasNum(document.getElementById('canvasNumW').value);
-  const nh = clampCanvasNum(document.getElementById('canvasNumH').value);
-  const cx = r.x + r.w/2, cy = r.y + r.h/2;          // ★中心起点
-  state.canvasRect = { x: cx - nw/2, y: cy - nh/2, w: nw, h: nh };
+  const { w:nw, h:nh } = readCanvasNumSize();
+  if(canvasNumMode === 'both'){ applyCanvasScale(nw, nh); return; }   // ★v244
+  /* ★基点の位置から新しい左上を割り出す。大きさの差を、基点の割合ぶんだけ左上へ配る。
+       左上(0) → 左上は動かない／中央(0.5) → 差の半分／右下(1) → 差の全部。
+     ドラッグ後の枠は小数を持つので先に整数へ寄せる。寄せずに計算すると、
+     確定のときの丸めで、固定したはずの右端・下端が1pxずれることがある。 */
+  const ox = Math.round(r.x), oy = Math.round(r.y);
+  const ow = Math.round(r.w), oh = Math.round(r.h);
+  state.canvasRect = {
+    x: Math.round(ox + (ow - nw) * canvasNumAnchor.x),
+    y: Math.round(oy + (oh - nh) * canvasNumAnchor.y),
+    w: nw, h: nh
+  };
   canvasResizeDrag = null;
   pushCanvasRectStep();          // モーダルでの変更も1ステップとして積む
   closeCanvasNumModal();
@@ -7502,7 +7717,7 @@ function applyCanvasNum(){
 
    ★中身は回らないし動かない。回るのは枠だけで、オブジェクトはその場に留まる。
      （キャンバスツール全体がその作りなので、ここだけ例外にはしない。）
-   ★起点は中心。数値入力モーダル（applyCanvasNum）と同じにそろえてある。
+   ★起点は中心。数値入力モーダルの基点（★v243）とは連動せず、いつも中心。
    ★モード内UNDOに1ステップとして積むので、押してもすぐ取り返せる。
      ✓を押すまでキャンバス本体には何も起きないのも、ほかの操作と同じ。 */
 function swapCanvasRect(){
@@ -9557,7 +9772,6 @@ function enterGuideMode(){
   if(typeof closeTextModals==='function') closeTextModals();
   if(typeof closeBrushPanels==='function') closeBrushPanels();
   if(typeof closeAddMenu==='function')    closeAddMenu();
-  if(typeof closeCanvasMenu==='function') closeCanvasMenu();
   /* 選択はいったん外す。ガイドモード中に出すのはガイド線の操作だけで、
      選択枠やハンドルが残っていると「掴めるのに動かない」という見え方になるため。
      ピクトのガイドモードもボックスの選択とハンドルを外している。
@@ -10569,12 +10783,11 @@ canvas.addEventListener('pointerdown', (e)=>{
     return;
   }
 
-  // ミニパネル（追加／v123：キャンバス）が開いている間は、キャンバスのタップは
+  // ミニパネル（追加）が開いている間は、キャンバスのタップは
   // 「まず閉じる」を最優先。選択中でも選択解除はせず、このタップは食べる
   //（もう一度タップすれば通常の選択／解除に進む）。
-  if(isAddMenuOpen() || isCanvasMenuOpen()){
+  if(isAddMenuOpen()){
     closeAddMenu();
-    closeCanvasMenu();
     gesture = null; downInfo = null;
     return;
   }
@@ -11222,155 +11435,6 @@ function newFromImageFile(file){
 }
 
 /* ══════════════════════════════
-   #RESIZE  ボードのサイズ変更
-   ══════════════════════════════ */
-let _resizeAspect = 1;       // 元の縦横比（W÷H）
-let _resizeMode = 'canvas';  // 'canvas'（キャンバスのみ）｜'both'（オブジェクトも一緒に）
-let _resizeLock = false;     // ★v155：縦横比を保つかどうか
-/* ★v156：「キャンバスのみ」でPEGが自分で選んだロックの状態。
-   「オブジェクトも一緒に」の間はロックを強制的に掛けるので、
-   元の状態をここへ退避しておき、戻ってきたときに復元する。
-   これが無いと、一度 both を通っただけで高さ欄が押さえられたままになる。 */
-let _resizeLockUser = false;
-
-function clampSize(v){ v=Math.round(+v); if(!isFinite(v)||v<1) v=1; return Math.min(v,SIZE_MAX_PX); }
-
-/* ★v155：錠前のアイコン。閉じている／開いているで弦（上の輪）の形だけ変える。
-   ヘッダーのアイコンと同じ線画の系統に揃えてある。 */
-const LOCK_SVG_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11 V7 a4 4 0 0 1 8 0 V11"/></svg>';
-const LOCK_SVG_OPEN   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11 V7 a4 4 0 0 1 8 0"/></svg>';
-
-// モーダルを開く（現在のサイズを初期表示）
-function openResizeModal(){
-  const p = state.project; if(!p) return;
-  document.getElementById('resizeW').value = Math.round(p.canvasW);
-  document.getElementById('resizeH').value = Math.round(p.canvasH);
-  _resizeAspect = p.canvasW / p.canvasH;
-  document.getElementById('resizeOrig').textContent =
-    '元のサイズ：' + Math.round(p.canvasW) + ' × ' + Math.round(p.canvasH) + ' px';
-  _resizeLock = false;       // 既定は解除（v154までの「キャンバスのみ」と同じ挙動）
-  _resizeLockUser = false;   // ★v156：退避しておいた状態も一緒に初期化する
-  setResizeMode('canvas');   // 既定は「キャンバスのみ」
-  const ov = document.getElementById('resizeOverlay');
-  ov.querySelector('.sheet').style.transform = '';   // ★v155：前回のキーボード追従を戻す
-  ov.hidden = false;
-}
-
-/* ★v155：ロックの見た目と、高さ入力の可否をまとめて更新する。
-   ここが唯一の書き換え口。状態を変えたら必ずこれを呼ぶ。 */
-function updateResizeLockUI(){
-  const btn = document.getElementById('resizeLock');
-  const hInput = document.getElementById('resizeH');
-  btn.innerHTML = _resizeLock ? LOCK_SVG_CLOSED : LOCK_SVG_OPEN;
-  btn.classList.toggle('on', _resizeLock);
-  /* 「オブジェクトも一緒に」では比率を変えられない（下の setResizeMode の注釈を参照）ので、
-     ロックを掛けたまま押せなくする。 */
-  btn.disabled = (_resizeMode === 'both');
-  hInput.disabled = _resizeLock;      // 比率固定のときは高さを幅から自動計算する
-  if(_resizeLock) syncResizeHeightFromWidth();
-}
-
-// 縦横比のロックを切り替え
-function toggleResizeLock(){
-  if(_resizeMode === 'both') return;   // 強制ロック中は無視
-  _resizeLock = !_resizeLock;
-  _resizeLockUser = _resizeLock;       // ★v156：PEGが選んだ状態として覚えておく
-  /* ★掛け直すときは、いま入力欄に入っている値の比率を採る。
-     元のキャンバスの比率に戻してしまうと、せっかく打った数字が
-     ロックを押した瞬間に巻き戻されて驚くため。 */
-  if(_resizeLock){
-    const w = clampSize(document.getElementById('resizeW').value);
-    const h = clampSize(document.getElementById('resizeH').value);
-    _resizeAspect = w / h;
-  }
-  updateResizeLockUI();
-}
-
-/* 2つのモードを切り替え（v148で説明文は撤去、v155でロックと連動）
-   ★「オブジェクトも一緒に」ではロックを強制的に掛ける。
-     このモードは scaleNode(root, k) で全オブジェクトを1つの倍率で拡大縮小する作りで、
-     縦と横で別々の倍率を掛ける仕組みになっていない。仮に別々に掛けると、
-     傾いたオブジェクトは長方形でいられなくなり（平行四辺形になる）、
-     当たり判定・選択枠・書き出しまで全部作り直しになる。 */
-function setResizeMode(mode){
-  const prevMode = _resizeMode;
-  _resizeMode = mode;
-  document.getElementById('resizeModeCanvas').classList.toggle('on', mode==='canvas');
-  document.getElementById('resizeModeBoth').classList.toggle('on', mode==='both');
-  if(mode==='both'){
-    /* ★v156：canvas から入ってきたときだけ退避する。
-       both を連打しても、退避した値が true で塗り潰されないようにするため。 */
-    if(prevMode !== 'both') _resizeLockUser = _resizeLock;
-    _resizeLock = true;
-    /* ★比率は必ず元のキャンバスのものに戻す。
-       applyResize は k = newW / canvasW の1つの倍率でオブジェクトを拡大縮小するので、
-       newH が canvasH × k と一致しないと、キャンバスと中身の比率がずれてしまう。
-       「キャンバスのみ」で比率を崩したあとに切り替えた場合に効く。 */
-    const p = state.project;
-    if(p){
-      _resizeAspect = p.canvasW / p.canvasH;
-      document.getElementById('resizeW').value = clampSize(document.getElementById('resizeW').value);
-    }
-  } else {
-    _resizeLock = _resizeLockUser;   // ★v156：強制ロックを解いて、元の状態へ戻す
-  }
-  updateResizeLockUI();
-}
-
-// 「オブジェクトも一緒に」のとき、幅から高さを比率どおりに合わせる
-function syncResizeHeightFromWidth(){
-  const w = clampSize(document.getElementById('resizeW').value);
-  document.getElementById('resizeH').value = Math.max(1, Math.round(w / _resizeAspect));
-}
-
-// リサイズ実行
-function applyResize(){
-  const p = state.project; if(!p) return;
-  const newW = clampSize(document.getElementById('resizeW').value);
-  let newH = clampSize(document.getElementById('resizeH').value);
-  /* ★v155：比率固定は「モードが both」ではなく「ロックが掛かっているか」で判断する。
-     both のときは setResizeMode が必ずロックを掛けるので、結果はv154までと変わらない。 */
-  if(_resizeLock) newH = Math.max(1, Math.round(newW / _resizeAspect));
-  if(_resizeMode==='both'){
-    const k = newW / p.canvasW;                            // 幅基準の倍率
-    if(k!==1) scaleNode(p.root, k);                        // 全オブジェクトを等比スケール
-  }
-  p.canvasW = newW;
-  p.canvasH = newH;
-  document.getElementById('resizeOverlay').hidden = true;
-  markDirty(); pushUndo();
-  fitToScreen(); requestRender();
-  toast('サイズを変更しました');
-}
-
-// イベント結線（bindEventsから呼ぶ）
-function bindResizeUI(){
-  const ov = document.getElementById('resizeOverlay');
-  document.getElementById('resizeCancel').addEventListener('click', ()=> ov.hidden=true);
-  ov.addEventListener('click', (e)=>{ if(e.target===ov) ov.hidden=true; });
-  document.getElementById('resizeApply').addEventListener('click', applyResize);
-  document.getElementById('resizeModeCanvas').addEventListener('click', ()=> setResizeMode('canvas'));
-  document.getElementById('resizeModeBoth').addEventListener('click', ()=> setResizeMode('both'));
-  document.getElementById('resizeLock').addEventListener('click', toggleResizeLock);
-  document.getElementById('resizeW').addEventListener('input', ()=>{ if(_resizeLock) syncResizeHeightFromWidth(); });
-
-  /* ★v155：キーボードが出ると表示領域の上端が下がるので、シートをその分だけ下げる。
-     ヘッダーの pinTopbarToViewport と同じ手口。これをやらないと、
-     キーボードが出た瞬間にシートが画面の外（上）へ隠れてしまう。 */
-  const vv = window.visualViewport;
-  if(vv){
-    const sheet = ov.querySelector('.sheet');
-    const pin = ()=>{
-      if(ov.hidden){ sheet.style.transform=''; return; }
-      const dy = Math.max(0, Math.round(vv.offsetTop));
-      sheet.style.transform = dy ? ('translateY(' + dy + 'px)') : '';
-    };
-    vv.addEventListener('resize', pin);
-    vv.addEventListener('scroll', pin);
-  }
-}
-
-/* ══════════════════════════════
    #SAVE  保存・書き出し
    ══════════════════════════════ */
 function projectToSaveObj(){
@@ -11599,10 +11663,21 @@ async function exportImage(fmt, quality){
 
 /* ── 書き出しモーダル（v126）──────────────────────────────
    形式と画質をここで決めてから exportImage() を呼ぶ。
-   選んだ内容はページを開いている間だけ覚えている（保存はしない）。 */
+   選んだ内容はページを開いている間だけ覚えている（保存はしない）。
+   ★v243：「背景を透明にする」だけは例外で、端末に保存する。 */
 let exportFmt = 'png';       // 'png' | 'jpeg'
 let exportQuality = 90;      // 10〜100
-let exportAlpha = false;     // ★v239：背景を塗らずに透明のまま書き出すか（PNGのみ）
+/* ★v239：背景を塗らずに透明のまま書き出すか（PNGのみ）
+   ★v243：端末に覚えさせた。v242まではアプリを開き直すたびに切れていた。
+   ここは lsGet より前に実行されるので、localStorage を直接読む。 */
+const LS_EXPALPHA = 'pegboard_export_alpha';
+let exportAlpha = false;
+try{ exportAlpha = localStorage.getItem(LS_EXPALPHA) === '1'; }catch(err){}
+function toggleExportAlpha(){
+  exportAlpha = !exportAlpha;
+  try{ localStorage.setItem(LS_EXPALPHA, exportAlpha ? '1' : '0'); }catch(err){}
+  renderExportModal();
+}
 function renderExportModal(){
   const isJpeg = (exportFmt === 'jpeg');
   document.getElementById('expFmtPng').classList.toggle('on', !isJpeg);
@@ -11613,7 +11688,7 @@ function renderExportModal(){
   /* ★v239：透過はPNGだけの機能。JPEGには透明を持つ仕組みが無いので行ごと隠す。
      切り替えても exportAlpha の値は残しておき、PNGへ戻したときに前の設定が生きるようにする。 */
   document.getElementById('expAlphaRow').hidden = isJpeg;
-  document.getElementById('expAlpha').classList.toggle('on', exportAlpha);
+  document.getElementById('expAlpha').setAttribute('aria-checked', exportAlpha ? 'true' : 'false');   // ★v243
   document.getElementById('expFmtNote').textContent = isJpeg
     ? '画質を下げるとファイルは小さくなりますが、細い線や文字のふちが荒れます。JPEGは背景を透明にできません。'
     : (exportAlpha
@@ -12492,7 +12567,6 @@ function backTarget(){
   if(vis('brushPanel') || vis('eraserPanel')) return ()=> closeBrushPanels();
   if(vis('exportImgOverlay')) return ()=> backToMenuFromExport();
   if(vis('menuOverlay'))      return ()=> { document.getElementById('menuOverlay').hidden = true; };
-  if(vis('resizeOverlay'))    return ()=> { document.getElementById('resizeOverlay').hidden = true; };
   if(vis('canvasNumOverlay')) return ()=> closeCanvasNumModal();
   if(vis('libraryOverlay'))   return ()=> { document.getElementById('libraryOverlay').hidden = true; };
   if(vis('libManageOverlay')){
@@ -12516,7 +12590,6 @@ function backTarget(){
   if(vis('layerPanel') && state.lpSort) return ()=> cancelLpSort();
   if(vis('layerPanel'))       return ()=> closeLayerPanel();
   if(vis('addSubmenu'))       return ()=> closeAddMenu();
-  if(vis('canvasSubmenu'))    return ()=> closeCanvasMenu();
 
   // ④ テキスト編集中（打った文字は確定する。テキストモードそのものは抜けない）
   if(state.editingTextId)     return ()=> exitTextEdit();
@@ -13853,17 +13926,8 @@ function bindEvents(){
   document.getElementById('flipHdrBtn').addEventListener('click', flipSelected);
   document.getElementById('eraseHdrBtn').addEventListener('click', headerErase);
   // v122：ヘッダー1段目・非選択時の3番目＝キャンバス
-  // v123：直接モードへ入るのをやめ、ミニパネル（リサイズ／キャンバスツール）の開閉に変更。
-  document.getElementById('canvasSizeHdrBtn').addEventListener('click', toggleCanvasMenu);
-  // ミニパネル内の2つ。どちらも押したらパネルを閉じる（「追加」パネルと同じ作法）。
-  document.getElementById('canvasNumResizeBtn').addEventListener('click', ()=>{
-    closeCanvasMenu();
-    openResizeModal();
-  });
-  document.getElementById('canvasToolBtn').addEventListener('click', ()=>{
-    closeCanvasMenu();
-    enterCanvasResizeMode();
-  });
+  // ★v244：v123のミニパネル（リサイズ／キャンバスツール）を廃止し、直接ツールへ入る形に戻した。
+  document.getElementById('canvasSizeHdrBtn').addEventListener('click', enterCanvasResizeMode);
 
   // 回転／トリミングモード中のモーダル行（UNDO/REDO/確定/キャンセル）
   // v80：消しゴム中は「ひと筆ずつ取り消す」。それ以外はこれまでどおりボード本体のUNDO/REDO。
@@ -13894,6 +13958,7 @@ function bindEvents(){
 
   // v124：キャンバスツールの数値入力モーダル
   const cnOv = document.getElementById('canvasNumOverlay');
+  bindCanvasNumUI();   // ★v243：基点の9点・縦横比ロック・キーボード追従
   document.getElementById('canvasNumCancel').addEventListener('click', closeCanvasNumModal);
   cnOv.addEventListener('click', (e)=>{ if(e.target===cnOv) closeCanvasNumModal(); });
   document.getElementById('canvasNumApply').addEventListener('click', applyCanvasNum);
@@ -13940,7 +14005,6 @@ function bindEvents(){
   document.getElementById('mExportImage').addEventListener('click', ()=>{ menuOv.hidden=true; openExportModal(); });
   document.getElementById('mExportFile').addEventListener('click', ()=>{ menuOv.hidden=true; exportFile(); });
   document.getElementById('mImportFile').addEventListener('click', ()=>{ menuOv.hidden=true; document.getElementById('projectFileInput').click(); });
-  // v123：mResize はキャンバスのミニパネルへ移設したので、ここでの結線は無くなった。
   document.getElementById('mLibraryOpen').addEventListener('click', ()=>{ menuOv.hidden=true; openLibraryManager(); });
 
   // 画像の書き出しモーダル（v126）
@@ -13949,7 +14013,7 @@ function bindEvents(){
   document.getElementById('expCancel').addEventListener('click', backToMenuFromExport);
   document.getElementById('expFmtPng').addEventListener('click', ()=>{ exportFmt='png';  renderExportModal(); });
   document.getElementById('expFmtJpg').addEventListener('click', ()=>{ exportFmt='jpeg'; renderExportModal(); });
-  document.getElementById('expAlpha').addEventListener('click', ()=>{ exportAlpha = !exportAlpha; renderExportModal(); });   // ★v239
+  document.getElementById('expAlpha').addEventListener('click', toggleExportAlpha);   // ★v239／★v243
   document.getElementById('expQuality').addEventListener('input', (e)=>{
     exportQuality = Math.round(+e.target.value) || 90;
     document.getElementById('expQualityVal').textContent = exportQuality;
@@ -14012,8 +14076,6 @@ function bindEvents(){
   // ペイントUI（ブラシモーダル等）の結線
   initBrushUI();
 
-  // リサイズUIの結線
-  bindResizeUI();
 
   // キャンバス枠のサイズ変化を監視（描画ズレ防止の要）
   observeCanvasSize();
@@ -14024,12 +14086,11 @@ function bindEvents(){
   /* ★v173：寸法の入力欄の max を SIZE_MAX_PX から入れる。
      これまで4か所のHTMLに max="4096" と直書きしてあり、上限を変えるときの
      直し忘れ先になっていた。#CONFIG の定数だけを見るようにする。
-     ・resizeW / resizeH   … リサイズの数値入力
      ・canvasNumW / canvasNumH … キャンバスツールの数値入力
      ・blankW / blankH     … スタート画面の白紙サイズ（元々 max 無し。
                               入力自体は newBlank() の clamp が受け止めるが、
                               入れておくとブラウザ側でも弾いてくれる） */
-  ['resizeW','resizeH','canvasNumW','canvasNumH','blankW','blankH'].forEach(id=>{
+  ['canvasNumW','canvasNumH','blankW','blankH'].forEach(id=>{
     const el = document.getElementById(id);
     if(el) el.max = String(SIZE_MAX_PX);
   });
